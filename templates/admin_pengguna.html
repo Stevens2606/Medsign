@@ -1,0 +1,79 @@
+{% extends "admin_layout.html" %}
+{% block admin %}
+<form class="search" method="get" action="{{ url_for('admin_pengguna') }}" style="margin-bottom:16px">
+  <input type="text" name="q" value="{{ q }}" placeholder="Cari nama, email, atau penanggung jawab">
+  <button class="btn btn-primary btn-sm" type="submit">Cari</button>
+  {% if q %}<a class="btn btn-outline btn-sm" href="{{ url_for('admin_pengguna') }}">Reset</a>{% endif %}
+</form>
+
+<div class="admin-wrap">
+  <table>
+    <thead><tr><th>Pengguna</th><th>Paket</th><th>Pemakaian</th><th>Status</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>
+          <b>{{ r.u.org_name }}</b><br>
+          <span class="hint">{{ r.u.pic_name }} · {{ r.u.email }}</span><br>
+          <span class="hint">Daftar {{ r.u.created_at | tgl }}</span>
+        </td>
+        <td>{{ r.plan.nama }}<br><span class="hint">sampai {{ r.u.plan_until | tgl }}</span></td>
+        <td>{{ r.used }} / {{ r.plan.kuota }} citra</td>
+        <td>
+          <span class="badge {{ 'ok' if r.u.is_active else 'bad' }}">{{ 'Aktif' if r.u.is_active else 'Nonaktif' }}</span>
+          {% if r.u.is_admin %}<span class="badge info">Admin</span>{% endif %}
+          {% if r.expired %}<span class="badge warn">Paket habis masa</span>{% endif %}
+        </td>
+        <td>
+          <details class="aksi">
+            <summary>Kelola</summary>
+            <div class="aksi-box">
+              <div>
+                <h4>Ganti / aktifkan paket</h4>
+                <form class="inline-form" method="post" action="{{ url_for('admin_pengguna_paket', uid=r.u.id) }}">
+                  <input type="hidden" name="q" value="{{ q }}">
+                  <select name="plan">
+                    {% for p in plan_list %}<option value="{{ p.key }}" {% if p.key == r.u.plan %}selected{% endif %}>{{ p.nama }} ({{ p.harga }})</option>{% endfor %}
+                  </select>
+                  <select name="metode" required>
+                    <option value="">Metode bayar</option>
+                    {% for m in metode_list %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+                  </select>
+                  <input type="text" name="catatan" placeholder="Catatan (opsional)" maxlength="200">
+                  <button class="btn btn-teal btn-sm" type="submit">Aktifkan</button>
+                </form>
+              </div>
+              <div>
+                <h4>Reset kata sandi</h4>
+                <form class="inline-form" method="post" action="{{ url_for('admin_pengguna_sandi', uid=r.u.id) }}">
+                  <input type="hidden" name="q" value="{{ q }}">
+                  <input type="password" name="sandi_baru" placeholder="Kata sandi baru (min. 8)" minlength="8" required autocomplete="new-password">
+                  <button class="btn btn-outline btn-sm" type="submit">Ganti sandi</button>
+                </form>
+              </div>
+              {% if r.u.id != user.id %}
+              <div class="inline-form">
+                <form method="post" action="{{ url_for('admin_pengguna_aktif', uid=r.u.id) }}" onsubmit="return confirm('Ubah status akun ini?');">
+                  <input type="hidden" name="q" value="{{ q }}">
+                  <button class="btn btn-danger btn-sm" type="submit">{{ 'Nonaktifkan akun' if r.u.is_active else 'Aktifkan akun' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('admin_pengguna_admin', uid=r.u.id) }}" onsubmit="return confirm('Ubah peran admin untuk akun ini?');">
+                  <input type="hidden" name="q" value="{{ q }}">
+                  <button class="btn btn-outline btn-sm" type="submit">{{ 'Cabut peran admin' if r.u.is_admin else 'Jadikan admin' }}</button>
+                </form>
+              </div>
+              {% else %}
+              <p class="hint">Ini akun Anda. Menonaktifkan atau mencabut peran admin diri sendiri tidak diizinkan.</p>
+              {% endif %}
+            </div>
+          </details>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">Tidak ada pengguna{% if q %} untuk pencarian ini{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="hint" style="margin-top:10px">Menampilkan maksimal 200 pengguna terbaru. Gunakan pencarian untuk menemukan yang lain.</p>
+{% endblock %}

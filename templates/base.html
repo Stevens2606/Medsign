@@ -8,47 +8,194 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if is_admin %}
+  <style>
+    /* Tata letak admin: sidebar biru penuh dari atas sampai bawah layar */
+    .shell{display:grid;grid-template-columns:250px minmax(0,1fr);width:100%;flex:1 0 auto}
+    .side{position:sticky;top:0;align-self:start;height:100vh;display:flex;flex-direction:column;padding:20px 14px 18px;
+          background:linear-gradient(180deg,#143B72 0%,#0E2A55 100%);color:#fff;overflow-y:auto}
+    .side-brand{display:flex;justify-content:center;background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:22px}
+    .side-brand img{height:46px;width:auto;max-width:100%}
+    .side-menu{display:flex;flex-direction:column;gap:4px;flex:1}
+    .side a.item{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;color:#DCE7F7;text-decoration:none;font-weight:600;font-size:15.5px}
+    .side a.item:hover{background:rgba(255,255,255,.09);color:#fff}
+    .side a.item.on{background:rgba(32,187,176,.26);color:#fff;box-shadow:inset 3px 0 0 #20BBB0}
+    .side .ttl{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#9DB4D6;padding:0 14px 8px;font-weight:700}
+    .side .grup{margin-top:18px;padding-top:18px;border-top:1px solid rgba(255,255,255,.14)}
+    .side a.item.sub{font-size:15px;padding:10px 14px}
+    .side a.out{margin-top:10px;border-top:1px solid rgba(255,255,255,.14);border-radius:0 0 12px 12px;padding-top:16px}
+    .side svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .shell-main{min-width:0;display:flex;flex-direction:column;min-height:100vh}
+    .shell-main > .page{flex:1 0 auto}
+    @media (max-width:900px){
+      .shell{grid-template-columns:1fr}
+      .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px}
+      .side-brand{margin:0 8px 0 0;padding:6px 10px}
+      .side-brand img{height:34px}
+      .side-menu{flex-direction:row;flex-wrap:wrap;flex:1}
+      .side a.item{padding:9px 11px;font-size:14px}
+      .side a.out{margin:0;border:0;padding:9px 11px}
+      .side .grup{display:contents;border:0;margin:0;padding:0}
+      .side .ttl{display:none}
+    }
+  </style>
+  {% endif %}
 </head>
 <body>
+{% if is_admin %}
+<div class="shell">
+  <aside class="side">
+    <a class="side-brand" href="{{ url_for('admin') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="MedSign PQ"></a>
+    <nav class="side-menu">
+      <a class="item" href="{{ url_for('dashboard') }}">
+        <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Dashboard</a>
+      <a class="item {{ 'on' if request.endpoint in ('sign','sign_result') }}" href="{{ url_for('sign') }}">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Tandatangani</a>
+      <a class="item {{ 'on' if request.endpoint in ('check','check_record') }}" href="{{ url_for('check') }}">
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Cek Keaslian</a>
+      <a class="item" href="{{ url_for('admin') }}">
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V7l8-4z"/><circle cx="12" cy="11" r="2.5"/><path d="M12 13.5V16"/></svg>Kelola Situs</a>
+
+      <div class="grup">
+        <div class="ttl">Menu</div>
+        <a class="item sub {{ 'on' if request.endpoint == 'admin' }}" href="{{ url_for('admin') }}">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Ringkasan</a>
+        <a class="item sub {{ 'on' if request.endpoint == 'admin_paket' }}" href="{{ url_for('admin_paket') }}">
+          <svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8l9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Paket &amp; Harga</a>
+        <a class="item sub {{ 'on' if request.endpoint == 'admin_pengguna' }}" href="{{ url_for('admin_pengguna') }}">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 5.2a3.5 3.5 0 010 5.6M18.5 14.4c1.8.8 3 2.7 3 5.6"/></svg>Pengguna</a>
+        <a class="item sub {{ 'on' if request.endpoint == 'admin_pesanan' }}" href="{{ url_for('admin_pesanan') }}">
+          <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg>Pesanan</a>
+        <a class="item sub {{ 'on' if request.endpoint == 'admin_pengaturan' }}" href="{{ url_for('admin_pengaturan') }}">
+          <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Pengaturan</a>
+      </div>
+    </nav>
+    <a class="item out" href="{{ url_for('logout') }}" onclick="return confirm('Yakin mau logout?');">
+      <svg viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>Logout</a>
+  </aside>
+  <div class="shell-main"><div class="page">
+{% else %}
 <nav class="nav">
   <div class="container">
     <a class="brand" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt="MedSign PQ"></a>
     <div class="nav-links">
-      <a href="{{ url_for('check') }}" class="{{ 'active' if request.endpoint in ('check','check_record') }}">Cek Keaslian</a>
-      <a href="{{ url_for('paket') }}" class="{{ 'active' if request.endpoint=='paket' }}">Paket</a>
       {% if user %}
         <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint=='dashboard' }}">Dashboard</a>
         <a href="{{ url_for('sign') }}" class="{{ 'active' if request.endpoint in ('sign','sign_result') }}">Tandatangani</a>
-        {% if is_admin %}<a href="{{ url_for('admin') }}" class="{{ 'active' if request.endpoint=='admin' }}">Admin</a>{% endif %}
-        <a href="{{ url_for('logout') }}">Keluar</a>
+        <a href="{{ url_for('check') }}" class="{{ 'active' if request.endpoint in ('check','check_record') }}">Cek Keaslian</a>
+        <a href="{{ url_for('logout') }}" onclick="return confirm('Yakin mau logout?');">Logout</a>
       {% else %}
-        <a href="{{ url_for('login') }}" class="{{ 'active' if request.endpoint=='login' }}">Masuk</a>
-        <a href="{{ url_for('register') }}" class="btn btn-teal btn-sm" style="color:#fff">Coba Gratis</a>
+        <a href="{{ url_for('login') }}" class="btn btn-teal btn-sm" style="color:#fff">Login</a>
       {% endif %}
     </div>
   </div>
 </nav>
+{% endif %}
+{% if pengumuman and user %}
+  <div class="flash-wrap"><div class="flash info"><b>Pengumuman:</b> {{ pengumuman }}</div></div>
+{% endif %}
 {% with msgs = get_flashed_messages(with_categories=true) %}
   {% if msgs %}<div class="flash-wrap">{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}</div>{% endif %}
 {% endwith %}
 {% block content %}{% endblock %}
+{% if is_admin %}</div>{% endif %}
 <footer>
   <div class="container">
     <div><b>MedSign PQ</b> — Citra Medis Asli, Aman hingga Era Kuantum</div>
     <div>Kelompok 17 · D3 Teknologi Informasi · Institut Teknologi Del · 2026</div>
   </div>
 </footer>
+{% if is_admin %}</div></div>{% endif %}
 <script>
+/* Dropzone + ikon unggah + pratinjau gambar */
+var IKON_UNGGAH='<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#143B72" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>';
+
 document.querySelectorAll('.dropzone').forEach(function(z){
   var input=z.querySelector('input[type=file]'), name=z.querySelector('.fname');
+  var icon=z.querySelector('.big');
+  var preview=null;
+
+  if(icon){
+    icon.innerHTML=IKON_UNGGAH;
+    icon.style.cssText='display:flex;justify-content:center;margin-bottom:6px';
+  }
+
+  function tampilkan(){
+    if(!input.files.length){ return; }
+    var f=input.files[0];
+    if(name){ name.textContent=f.name; }
+    if(f.type && f.type.indexOf('image/')===0){
+      if(!preview){
+        preview=document.createElement('img');
+        preview.alt='Pratinjau citra';
+        preview.style.cssText='display:block;margin:0 auto 10px;max-width:100%;max-height:260px;border-radius:10px;border:1px solid #E2E8F0;object-fit:contain;background:#000';
+        if(icon){ icon.parentNode.insertBefore(preview, icon); } else { z.insertBefore(preview, z.firstChild); }
+      }
+      if(preview.dataset.url){ URL.revokeObjectURL(preview.dataset.url); }
+      var url=URL.createObjectURL(f);
+      preview.dataset.url=url;
+      preview.src=url;
+      preview.style.display='block';
+      if(icon){ icon.style.display='none'; }
+    }
+  }
+
   z.addEventListener('click',function(e){ if(e.target!==input) input.click(); });
-  input.addEventListener('change',function(){ name.textContent = input.files.length ? input.files[0].name : ''; });
+  input.addEventListener('change',tampilkan);
   ['dragover','dragenter'].forEach(function(ev){ z.addEventListener(ev,function(e){e.preventDefault(); z.style.borderColor='#20BBB0';}); });
-  z.addEventListener('drop',function(e){ e.preventDefault(); input.files=e.dataTransfer.files; name.textContent=input.files[0].name; });
+  z.addEventListener('dragleave',function(){ z.style.borderColor=''; });
+  z.addEventListener('drop',function(e){ e.preventDefault(); z.style.borderColor=''; input.files=e.dataTransfer.files; tampilkan(); });
 });
+
+/* Tombol salin */
 document.querySelectorAll('[data-copy]').forEach(function(b){
   b.addEventListener('click',function(){ var i=document.getElementById(b.dataset.copy); i.select(); navigator.clipboard.writeText(i.value); b.textContent='Tersalin ✓'; });
 });
+
+/* Keterangan citra: pilihan umum + tulis sendiri */
+(function(){
+  var teks=document.querySelector('input[placeholder^="Contoh: Thorax"]');
+  if(!teks){ return; }
+  var opsi=[
+    'Thorax PA (rontgen dada)',
+    'Thorax lateral',
+    'Abdomen',
+    'Ekstremitas atas (tangan dan lengan)',
+    'Ekstremitas bawah (kaki dan tungkai)',
+    'Kepala dan sinus',
+    'Tulang belakang (vertebra)',
+    'Panggul dan pinggul',
+    'Gigi dan panoramik',
+    'Rujukan ke rumah sakit'
+  ];
+  var sel=document.createElement('select');
+  sel.setAttribute('aria-label','Keterangan citra');
+  sel.style.marginBottom='8px';
+  function tambah(nilai,label){
+    var o=document.createElement('option');
+    o.value=nilai; o.textContent=label; sel.appendChild(o);
+  }
+  tambah('','Tanpa keterangan');
+  opsi.forEach(function(t){ tambah(t,t); });
+  tambah('__lain__','Lainnya (tulis sendiri)');
+
+  teks.parentNode.insertBefore(sel, teks);
+  teks.style.display='none';
+
+  var awal=teks.value.trim();
+  if(awal){
+    if(opsi.indexOf(awal)>-1){ sel.value=awal; }
+    else { sel.value='__lain__'; teks.style.display=''; }
+  }
+
+  sel.addEventListener('change',function(){
+    if(sel.value==='__lain__'){
+      teks.value=''; teks.style.display=''; teks.focus();
+    } else {
+      teks.value=sel.value; teks.style.display='none';
+    }
+  });
+})();
 </script>
 </body>
 </html>

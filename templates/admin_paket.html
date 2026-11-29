@@ -1,0 +1,57 @@
+{% extends "admin_layout.html" %}
+{% block admin %}
+{% macro isi(p) %}
+  <div class="row-2">
+    <div><label>Nama paket</label><input type="text" name="nama" value="{{ p.nama }}" required maxlength="40"></div>
+    <div><label>Harga (Rp, isi 0 untuk gratis)</label><input type="text" inputmode="numeric" name="harga_rp" value="{{ p.harga_rp }}" required></div>
+  </div>
+  <div class="row-2">
+    <div><label>Kuota citra</label><input type="text" inputmode="numeric" name="kuota" value="{{ p.kuota }}" required></div>
+    <div><label>Durasi aktif (hari)</label><input type="text" inputmode="numeric" name="durasi_hari" value="{{ p.durasi_hari }}" required></div>
+  </div>
+  <div class="row-2">
+    <div>
+      <label>Cara hitung kuota</label>
+      <select name="kuota_per">
+        <option value="masa" {% if p.kuota_per == 'masa' %}selected{% endif %}>Untuk seluruh masa aktif paket</option>
+        <option value="bulan" {% if p.kuota_per == 'bulan' %}selected{% endif %}>Direset setiap bulan</option>
+      </select>
+    </div>
+    <div><label>Urutan tampil</label><input type="text" inputmode="numeric" name="urutan" value="{{ p.urutan }}" required></div>
+  </div>
+  <div class="checks-row">
+    <label class="chk"><input type="checkbox" name="aktif" value="1" {% if p.aktif %}checked{% endif %}> Paket aktif (bisa dipilih)</label>
+    <label class="chk"><input type="checkbox" name="bisa_dibayar" value="1" {% if p.bisa_dibayar %}checked{% endif %}> Bisa dibayar lewat Midtrans</label>
+  </div>
+{% endmacro %}
+
+<p class="admin-note">Perubahan harga berlaku untuk pesanan berikutnya. Pesanan yang sudah dibuat tetap memakai nominal saat dipesan. Paket tidak bisa dihapus agar riwayat pengguna tetap utuh; nonaktifkan saja.</p>
+
+{% for p in plan_list %}
+<div class="card paket-card">
+  <div class="head">
+    <b>{{ p.nama }} <span class="hint mono">({{ p.key }})</span></b>
+    <span>
+      {% if p.key == paket_awal %}<span class="badge info">Paket awal akun baru</span>{% endif %}
+      <span class="badge {{ 'ok' if p.aktif else 'bad' }}">{{ 'Aktif' if p.aktif else 'Nonaktif' }}</span>
+      <span class="badge warn">{{ jumlah.get(p.key, 0) }} pengguna</span>
+    </span>
+  </div>
+  <form method="post" action="{{ url_for('admin_paket_simpan', plan_key=p.key) }}">
+    {{ isi(p) }}
+    <button class="btn btn-primary btn-sm" type="submit">Simpan perubahan</button>
+  </form>
+</div>
+{% endfor %}
+
+<h2 class="admin-sec">Tambah paket baru</h2>
+{% set baru = {'nama': '', 'harga_rp': 0, 'kuota': 10, 'durasi_hari': 30, 'kuota_per': 'masa', 'urutan': 10, 'aktif': true, 'bisa_dibayar': false} %}
+<div class="card paket-card">
+  <form method="post" action="{{ url_for('admin_paket_baru') }}">
+    <label>Kode paket (huruf kecil, angka, garis bawah; tidak bisa diubah nanti)</label>
+    <input type="text" name="plan_key" placeholder="contoh: paket_tahunan" required maxlength="30">
+    {{ isi(baru) }}
+    <button class="btn btn-teal btn-sm" type="submit">Tambah paket</button>
+  </form>
+</div>
+{% endblock %}

@@ -8,8 +8,7 @@
       <h1>Pastikan setiap foto rontgen tetap asli dan tidak diubah.</h1>
       <p>MedSign PQ menandatangani citra rontgen dengan dua kunci sekaligus, yaitu <b>ECDSA</b> (klasik) dan <b>ML-DSA</b> (standar pascakuantum NIST). Dokter rujukan cukup mengunggah citra untuk mengecek keasliannya.</p>
       <div class="hero-actions">
-        <a class="btn btn-teal" href="{{ url_for('register') }}">Coba Gratis 3 Bulan</a>
-        <a class="btn btn-outline" href="{{ url_for('check') }}">Cek Keaslian Citra</a>
+        <a class="btn btn-teal" href="{{ url_for('login') }}">Mulai Sekarang</a>
       </div>
     </div>
     <div class="hero-icon"><img src="{{ url_for('static', filename='icon.png') }}" alt=""></div>
@@ -29,23 +28,33 @@
 
 <section style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
   <div class="container">
-    <div class="section-title"><h2>Mengapa MedSign PQ?</h2></div>
-    <div class="grid-4">
-      <div class="card"><h3>Tahan era kuantum</h3><p>ML-DSA (FIPS 204) tetap aman meski komputer kuantum mampu memecahkan RSA/ECDSA.</p></div>
-      <div class="card"><h3>Deteksi perubahan</h3><p>Perubahan satu piksel pun membuat citra dinyatakan TIDAK ASLI.</p></div>
-      <div class="card"><h3>Tanpa instalasi</h3><p>Cukup lewat browser, tidak perlu server atau tim IT khusus.</p></div>
-      <div class="card"><h3>Terjangkau</h3><p>Coba gratis 5 citra, paket Starter Rp25.000 untuk 30 citra, dan paket fasyankes mulai Rp350.000/bulan.</p></div>
+    <div class="section-title"><h2>Paket & Pembayaran</h2><p>Mulai gratis, lalu pilih paket saat jatah Anda habis.</p></div>
+    <div class="grid-3">
+      <div class="card price-card">
+        <span class="badge ok">Jatah awal</span><h3>Coba Gratis</h3><div class="price">Gratis</div>
+        <ul><li>5 citra</li><li>Berlaku 7 hari</li><li>Otomatis aktif setelah daftar</li></ul>
+      </div>
+      <div class="card price-card featured">
+        <span class="badge warn">Promo soft launch</span><h3>Starter</h3><div class="price">Rp25.000<small style="font-size:14px;color:var(--muted)"> / 1 bulan</small></div>
+        <ul><li>30 citra</li><li>Untuk tenaga & mahasiswa kesehatan, praktik kecil</li></ul>
+      </div>
+      <div class="card price-card">
+        <span class="badge info">Fasyankes</span><h3>Klinik & Rumah Sakit</h3><div class="price">Mulai Rp350.000<small style="font-size:14px;color:var(--muted)">/bulan</small></div>
+        <ul><li>Kuota lebih besar</li><li>Beberapa akun pengguna</li><li>Bantuan via WhatsApp</li></ul>
+      </div>
     </div>
-  </div>
-</section>
 
-<section>
-  <div class="container">
-    <div class="section-title"><h2>Sudah digunakan</h2></div>
-    <div class="stats">
-      <div class="stat"><b>{{ stats.fasyankes }}</b><span>fasyankes terdaftar</span></div>
-      <div class="stat"><b>{{ stats.citra }}</b><span>citra ditandatangani</span></div>
-      <div class="stat"><b>{{ stats.cek }}</b><span>pengecekan keaslian</span></div>
+    <div class="card" style="margin-top:22px">
+      <h3 style="margin:0 0 12px">Langkah pembayaran</h3>
+      <div class="steps">
+        <div class="step"><div class="step-no">1</div><div><b>Pilih paket</b><p>Saat jatah gratis habis, halaman pilihan paket muncul di akun Anda.</p></div></div>
+        <div class="step"><div class="step-no">2</div><div><b>Bayar</b><p>Klik <b>Bayar Sekarang</b>, lalu bayar di halaman aman Midtrans lewat QRIS, e-wallet, atau transfer bank.</p></div></div>
+        <div class="step"><div class="step-no">3</div><div><b>Paket aktif otomatis</b><p>Setelah pembayaran berhasil, paket langsung aktif di akun Anda dan Anda bisa melanjutkan menandatangani citra.</p></div></div>
+      </div>
+    </div>
+
+    <div style="text-align:center;margin-top:28px">
+      <a class="btn btn-teal" href="{{ url_for('login') }}">Mulai Sekarang</a>
     </div>
   </div>
 </section>

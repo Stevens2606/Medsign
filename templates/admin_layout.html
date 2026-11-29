@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Kelola Situs{% endblock %}
+{% block content %}
+{% set judul = {'admin': 'Ringkasan', 'admin_paket': 'Paket & Harga', 'admin_pengguna': 'Pengguna',
+                'admin_pesanan': 'Pesanan', 'admin_pengaturan': 'Pengaturan'}.get(request.endpoint, 'Dashboard') %}
+<style>
+  .adm-main{padding:30px 36px 52px;max-width:1240px}
+  .adm-head{margin:0 0 20px}
+  .adm-head h1{margin:0 0 4px;font-size:28px;color:var(--navy)}
+  .adm-head p{margin:0;color:var(--muted)}
+  .admin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}
+  .admin-sec{margin:28px 0 12px;font-size:19px;color:var(--navy)}
+  .admin-note{color:var(--muted);font-size:14.5px;margin:0 0 14px}
+  .admin-wrap{overflow-x:auto}
+  .paket-card{margin-bottom:16px}
+  .paket-card .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .paket-card .head b{font-size:18px;color:var(--navy)}
+  .checks-row{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0}
+  .chk{display:inline-flex;gap:8px;align-items:center;font-weight:500;margin:0}
+  .chk input{width:auto}
+  details.aksi > summary{cursor:pointer;color:var(--navy-2);font-weight:600;white-space:nowrap}
+  .aksi-box{display:grid;gap:14px;margin-top:12px;padding:14px;background:#F8FBFF;border:1px solid var(--line);border-radius:12px;min-width:340px}
+  .aksi-box h4{margin:0 0 6px;font-size:14px;color:var(--navy)}
+  .inline-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .inline-form select,.inline-form input[type=text],.inline-form input[type=password]{width:auto;min-width:140px;padding:8px 10px;font-size:14.5px}
+  .btn-danger{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+  .btn-danger:hover{background:#FDECEE}
+  textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:15px;background:#fff;min-height:84px;resize:vertical}
+  textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(32,187,176,.15)}
+  @media (max-width:900px){
+    .adm-main{padding:22px 16px 40px}
+    .admin-grid{grid-template-columns:1fr 1fr}
+  }
+</style>
+<div class="adm-main">
+  <div class="adm-head">
+    <h1>{{ judul }}</h1>
+    <p>{% if request.endpoint == 'admin' %}Ringkasan penggunaan, pendapatan, dan aktivitas MedSign PQ.{% else %}Atur paket dan harga, pengguna, pesanan, dan pengaturan situs.{% endif %}</p>
+  </div>
+  {% block admin %}{% endblock %}
+</div>
+{% endblock %}

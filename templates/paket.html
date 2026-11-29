@@ -1,47 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Paket Layanan{% endblock %}
+{% block title %}Pilih Paket{% endblock %}
 {% block content %}
 <section>
   <div class="container">
-    <div class="section-title"><h2>Paket Layanan</h2><p>Cek keaslian citra selalu gratis untuk siapa saja. Paket hanya dibutuhkan untuk menandatangani citra.</p></div>
+    <div class="section-title"><h2>Pilih Paket</h2><p>Pilih paket untuk melanjutkan menandatangani citra. Mengecek keaslian citra tidak mengurangi kuota.</p></div>
+
+    {% if pending %}
+    <div class="card notice" style="margin-bottom:18px;display:block">
+      <b>Pesanan menunggu pembayaran</b>
+      {% for o in pending %}
+      <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px">
+        <div>Paket {{ PLANS[o.plan].nama }} · {{ o.amount|rupiah }} <span class="hint">({{ o.order_id }})</span></div>
+        <div>
+          <a class="btn btn-teal btn-sm" href="{{ o.redirect_url }}" target="_blank" rel="noopener">Lanjutkan Bayar</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('paket_selesai', order_id=o.order_id) }}">Cek Status</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div class="grid-3">
       <div class="card price-card">
-        <span class="badge ok">Untuk mencoba</span><h3>Coba Gratis</h3><div class="price">Gratis</div>
+        <span class="badge ok">Jatah awal</span><h3>Coba Gratis</h3><div class="price">Gratis</div>
         <ul><li>5 citra</li><li>Berlaku 7 hari</li><li>Tanda tangan hibrida ECDSA + ML-DSA</li><li>Cek keaslian & QR code</li></ul>
-        {% if user %}<span class="btn btn-outline btn-block" style="cursor:default">Otomatis saat daftar</span>
-        {% else %}<a class="btn btn-outline btn-block" href="{{ url_for('register') }}">Daftar Gratis</a>{% endif %}
+        <span class="btn btn-outline btn-block" style="cursor:default">Otomatis saat daftar</span>
       </div>
       <div class="card price-card featured">
         <span class="badge warn">Promo soft launch</span><h3>Starter</h3><div class="price">Rp25.000<small style="font-size:14px;color:var(--muted)"> / 1 bulan</small></div>
         <ul><li>30 citra</li><li>Berlaku 1 bulan</li><li>Untuk tenaga & mahasiswa kesehatan, praktik kecil</li><li>Panduan pemakaian via WhatsApp</li></ul>
-        <a class="btn btn-teal btn-block" href="{{ beli_url('starter', user.email if user else '') }}" target="_blank" rel="noopener">Beli Paket</a>
+        {% if bayar_aktif %}
+        <form method="post" action="{{ url_for('paket_bayar', plan_key='starter') }}"><button class="btn btn-teal btn-block" type="submit">Bayar Sekarang</button></form>
+        {% else %}
+        <a class="btn btn-teal btn-block" href="{{ beli_url('starter', user.email) }}" target="_blank" rel="noopener">Beli Paket</a>
+        {% endif %}
       </div>
       <div class="card price-card">
         <span class="badge info">Fasyankes</span><h3>Mitra Uji Coba</h3><div class="price">Gratis</div>
         <ul><li>Untuk klinik/RS mitra uji coba</li><li>300 citra/bulan selama 3 bulan</li><li>Diaktifkan tim setelah kesepakatan</li></ul>
-        <a class="btn btn-outline btn-block" href="{{ beli_url('uji_coba', user.email if user else '') }}" target="_blank" rel="noopener">Ajukan Kemitraan</a>
+        <a class="btn btn-outline btn-block" href="{{ beli_url('uji_coba', user.email) }}" target="_blank" rel="noopener">Ajukan Kemitraan</a>
       </div>
     </div>
     <div class="grid-2" style="margin-top:18px">
       <div class="card price-card">
         <span class="badge info">Klinik</span><h3>Klinik</h3><div class="price">Rp350.000<small style="font-size:14px;color:var(--muted)">/bulan</small></div>
         <ul><li>Maksimal 500 citra/bulan</li><li>3 akun pengguna</li><li>Riwayat & log audit</li><li>Bantuan via WhatsApp</li></ul>
-        <a class="btn btn-outline btn-block" href="{{ beli_url('klinik', user.email if user else '') }}" target="_blank" rel="noopener">Hubungi Kami</a>
+        {% if bayar_aktif %}
+        <form method="post" action="{{ url_for('paket_bayar', plan_key='klinik') }}"><button class="btn btn-outline btn-block" type="submit">Bayar Sekarang</button></form>
+        {% else %}
+        <a class="btn btn-outline btn-block" href="{{ beli_url('klinik', user.email) }}" target="_blank" rel="noopener">Hubungi Kami</a>
+        {% endif %}
       </div>
       <div class="card price-card">
         <span class="badge info">Rumah Sakit</span><h3>Rumah Sakit</h3><div class="price">Rp750.000<small style="font-size:14px;color:var(--muted)">/bulan</small></div>
         <ul><li>Maksimal 2.000 citra/bulan</li><li>10 akun pengguna</li><li>Tanda tangan massal & API SIMRS (segera)</li><li>Pendampingan pemasangan</li></ul>
-        <a class="btn btn-outline btn-block" href="{{ beli_url('rumah_sakit', user.email if user else '') }}" target="_blank" rel="noopener">Hubungi Kami</a>
+        {% if bayar_aktif %}
+        <form method="post" action="{{ url_for('paket_bayar', plan_key='rumah_sakit') }}"><button class="btn btn-outline btn-block" type="submit">Bayar Sekarang</button></form>
+        {% else %}
+        <a class="btn btn-outline btn-block" href="{{ beli_url('rumah_sakit', user.email) }}" target="_blank" rel="noopener">Hubungi Kami</a>
+        {% endif %}
       </div>
     </div>
 
     <div class="card" style="margin-top:22px">
       <h3 style="margin:0 0 12px">Cara membeli paket</h3>
       <div class="steps">
-        <div class="step"><div class="step-no">1</div><div><b>Daftar akun</b><p>Buat akun di MedSign PQ dengan email Anda.</p></div></div>
-        <div class="step"><div class="step-no">2</div><div><b>Pesan & bayar</b><p>Klik <b>Beli Paket</b>, isi data pemesanan, lalu bayar lewat QRIS, e-wallet, atau transfer bank.</p></div></div>
-        <div class="step"><div class="step-no">3</div><div><b>Paket diaktifkan</b><p>Tim mengecek bukti bayar, mengaktifkan paket di akun Anda, lalu mengirim kwitansi lewat WhatsApp.</p></div></div>
+        <div class="step"><div class="step-no">1</div><div><b>Pilih paket</b><p>Tentukan paket yang sesuai dengan kebutuhan Anda, lalu klik <b>Bayar Sekarang</b>.</p></div></div>
+        <div class="step"><div class="step-no">2</div><div><b>Bayar</b><p>Anda diarahkan ke halaman pembayaran aman Midtrans. Pilih QRIS, e-wallet, atau transfer bank (virtual account).</p></div></div>
+        <div class="step"><div class="step-no">3</div><div><b>Paket aktif otomatis</b><p>Setelah pembayaran berhasil, Anda kembali ke MedSign PQ dan paket langsung aktif tanpa menunggu pengecekan manual.</p></div></div>
       </div>
+      <p class="hint" style="margin-top:12px">Ada kendala pembayaran? Hubungi kami lewat <a href="https://wa.me/{{ '6281234567890' }}" target="_blank" rel="noopener">WhatsApp</a>.</p>
     </div>
   </div>
 </section>

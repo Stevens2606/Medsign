@@ -1,74 +1,230 @@
-{% extends "base.html" %}
-{% block title %}Admin{% endblock %}
-{% block content %}
-<div class="container">
-  <div class="page-head">
-    <div><h1>Admin MedSign PQ</h1><p>Aktivasi paket setelah bukti pembayaran dicek, dan catatan penjualan.</p></div>
-  </div>
+{% extends "admin_layout.html" %}
+{% block admin %}
+<style>
+  .grafik-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;margin-bottom:16px}
+  .gcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;min-width:0}
+  .gcard h3{margin:0 0 2px;font-size:16px;color:var(--navy)}
+  .gcard .sub{margin:0 0 12px;font-size:13.5px;color:var(--muted)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 6px;font-size:13.5px;color:var(--muted)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .donat-wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .donat-list{flex:1;min-width:130px;display:grid;gap:8px;font-size:14px}
+  .donat-list div{display:flex;align-items:center;gap:8px}
+  .donat-list i{width:10px;height:10px;border-radius:3px;flex:none}
+  .donat-list b{margin-left:auto;color:var(--navy)}
+  .bar-row{display:grid;grid-template-columns:minmax(120px,210px) 1fr 40px;gap:10px;align-items:center;margin:9px 0;font-size:14px}
+  .bar-track{height:12px;border-radius:99px;background:#EEF2F7;overflow:hidden}
+  .bar-fill{height:100%;border-radius:99px}
+  .bar-row b{text-align:right;color:var(--navy)}
+  .kosong{padding:26px 0;text-align:center;color:var(--muted);font-size:14.5px}
+  @media (max-width:1000px){.grafik-grid{grid-template-columns:1fr}}
+</style>
 
-  <div class="grid-3" style="margin-bottom:22px">
-    <div class="kpi"><span>Pengguna terdaftar</span><b>{{ summary.pengguna }}</b></div>
-    <div class="kpi"><span>Transaksi berbayar</span><b>{{ summary.transaksi }}</b></div>
-    <div class="kpi"><span>Total penjualan</span><b>{{ summary.total|rupiah }}</b></div>
-  </div>
+<div class="admin-grid">
+  <div class="kpi"><span>Pengguna terdaftar</span><b>{{ stats.pengguna }}</b></div>
+  <div class="kpi"><span>Citra ditandatangani</span><b>{{ stats.citra }}</b></div>
+  <div class="kpi"><span>Pengecekan keaslian</span><b>{{ stats.cek }}</b></div>
+  <div class="kpi"><span>Transaksi berbayar</span><b>{{ stats.transaksi }}</b></div>
+  <div class="kpi"><span>Total pendapatan</span><b>{{ stats.pendapatan | rupiah }}</b></div>
+  <div class="kpi"><span>Pesanan menunggu bayar</span><b>{{ stats.pending }}</b></div>
+</div>
 
-  <div class="page-head" style="margin-top:8px">
-    <h3 style="color:var(--navy);margin:0">Pengguna & Aktivasi Paket</h3>
-    <form method="get" class="search">
-      <input type="text" name="q" value="{{ q }}" placeholder="Cari email / nama">
-      <button class="btn btn-outline btn-sm" type="submit">Cari</button>
-    </form>
+<div class="grafik-grid">
+  <div class="gcard">
+    <h3>Aktivitas 14 hari terakhir</h3>
+    <p class="sub">Jumlah citra yang ditandatangani dan pengecekan keaslian per hari.</p>
+    <div class="legend">
+      <span><i style="background:#143B72"></i>Citra ditandatangani</span>
+      <span><i style="background:#20BBB0"></i>Pengecekan keaslian</span>
+    </div>
+    <div id="g-garis"></div>
   </div>
+  <div class="gcard">
+    <h3>Pengguna per paket</h3>
+    <p class="sub">Sebaran paket yang sedang dipakai.</p>
+    <div id="g-donat" class="donat-wrap"></div>
+  </div>
+</div>
+
+<div class="gcard" style="margin-bottom:8px">
+  <h3>Hasil pengecekan keaslian</h3>
+  <p class="sub">Seluruh pengecekan yang pernah dilakukan, dikelompokkan menurut hasilnya.</p>
+  <div id="g-batang"></div>
+</div>
+
+<h2 class="admin-sec">Pengguna terbaru</h2>
+<div class="admin-wrap">
   <table>
-    <thead><tr><th>Pengguna</th><th>Paket sekarang</th><th>Kuota</th><th>Aktifkan paket</th></tr></thead>
+    <thead><tr><th>Instansi</th><th>Email</th><th>Paket</th><th>Daftar</th></tr></thead>
     <tbody>
-    {% for r in rows %}
+    {% for u in pengguna_baru %}
       <tr>
-        <td><b>{{ r.u.pic_name }}</b><div class="hint">{{ r.u.email }}<br>{{ r.u.org_name }} · {{ r.u.phone or '-' }}</div></td>
-        <td>{{ r.plan.nama }}
-          {% if r.expired %}<span class="badge bad">Berakhir</span>{% else %}<span class="badge ok">Aktif</span>{% endif %}
-          <div class="hint">s.d. {{ r.u.plan_until|tgl }}</div></td>
-        <td>{{ r.used }} / {{ r.plan.kuota }}</td>
-        <td>
-          <form method="post" action="{{ url_for('admin_activate', uid=r.u.id) }}" class="act-form">
-            <select name="plan">
-              {% for key, p in PLANS.items() %}<option value="{{ key }}" {{ 'selected' if key=='starter' }}>{{ p.nama }} ({{ p.harga }})</option>{% endfor %}
-            </select>
-            <select name="metode" required>
-              <option value="">Metode bayar</option>
-              {% for m in metode_list %}<option>{{ m }}</option>{% endfor %}
-            </select>
-            <input type="text" name="catatan" placeholder="Catatan (opsional)">
-            <button class="btn btn-teal btn-sm" type="submit">Aktifkan</button>
-          </form>
-        </td>
+        <td>{{ u.org_name }}<br><span class="hint">{{ u.pic_name }}</span></td>
+        <td>{{ u.email }}</td>
+        <td>{{ PLANS[u.plan].nama if u.plan in PLANS else u.plan }}</td>
+        <td>{{ u.created_at | tgl }}</td>
       </tr>
     {% else %}
-      <tr><td colspan="4" class="empty">Tidak ada pengguna.</td></tr>
+      <tr><td colspan="4" class="empty">Belum ada pengguna.</td></tr>
     {% endfor %}
     </tbody>
   </table>
-
-  <h3 style="color:var(--navy);margin:28px 0 12px">Catatan Penjualan & Aktivasi</h3>
-  {% if sales %}
-  <table>
-    <thead><tr><th>No</th><th>Tanggal</th><th>Pembeli</th><th>Paket</th><th>Harga</th><th>Metode</th><th>Catatan</th></tr></thead>
-    <tbody>
-    {% for s in sales %}
-      <tr>
-        <td>{{ loop.revindex }}</td>
-        <td>{{ s.activated_at|tgl }}</td>
-        <td><b>{{ s.pic_name }}</b><div class="hint">{{ s.email }} · {{ s.org_name }}</div></td>
-        <td>{{ PLANS[s.plan].nama }}</td>
-        <td>{{ s.harga_rp|rupiah }}</td>
-        <td>{{ s.metode }}</td>
-        <td>{{ s.catatan or '-' }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <div class="card empty">Belum ada aktivasi paket.</div>
-  {% endif %}
 </div>
+
+<h2 class="admin-sec">Pesanan terbaru</h2>
+<div class="admin-wrap">
+  <table>
+    <thead><tr><th>ID pesanan</th><th>Pengguna</th><th>Paket</th><th>Nominal</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for o in pesanan_baru %}
+      <tr>
+        <td class="mono">{{ o.order_id }}</td>
+        <td>{{ o.email }}</td>
+        <td>{{ PLANS[o.plan].nama if o.plan in PLANS else o.plan }}</td>
+        <td>{{ o.amount | rupiah }}</td>
+        <td><span class="badge {{ 'ok' if o.status == 'paid' else ('warn' if o.status == 'pending' else 'bad') }}">{{ o.status }}</span></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">Belum ada pesanan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+(function(){
+  var D = {{ grafik | tojson }};
+  var WARNA = ['#143B72', '#20BBB0', '#5B8DEF', '#F5A524', '#8B5CF6', '#E5484D'];
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function svgEl(nama, atribut){
+    var e = document.createElementNS(NS, nama);
+    for (var k in atribut){ e.setAttribute(k, atribut[k]); }
+    return e;
+  }
+  function teks(x, y, isi, atribut){
+    var t = svgEl('text', atribut);
+    t.setAttribute('x', x); t.setAttribute('y', y);
+    t.textContent = isi;
+    return t;
+  }
+  function kosong(host, pesan){
+    var d = document.createElement('div');
+    d.className = 'kosong';
+    d.textContent = pesan;
+    host.appendChild(d);
+  }
+
+  /* Grafik garis: dua seri per hari */
+  function garis(host, label, seri){
+    var semua = 0;
+    seri.forEach(function(s){ s.data.forEach(function(v){ semua += v; }); });
+    if (semua === 0){ kosong(host, 'Belum ada aktivitas dalam 14 hari terakhir.'); return; }
+
+    var W = 640, H = 240, L = 34, R = 12, T = 14, B = 30;
+    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img'});
+    var maks = 4;
+    seri.forEach(function(s){ s.data.forEach(function(v){ if (v > maks){ maks = v; } }); });
+    maks = Math.ceil(maks * 1.15 / 4) * 4;
+    var n = label.length;
+    function px(i){ return L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)); }
+    function py(v){ return T + (H - T - B) * (1 - v / maks); }
+
+    for (var g = 0; g <= 4; g++){
+      var nilai = maks * g / 4, yy = py(nilai);
+      svg.appendChild(svgEl('line', {x1: L, x2: W - R, y1: yy, y2: yy, stroke: '#E2E8F0', 'stroke-width': 1}));
+      svg.appendChild(teks(L - 6, yy + 4, Math.round(nilai), {'text-anchor': 'end', 'font-size': 11, fill: '#64748B'}));
+    }
+    label.forEach(function(lb, i){
+      if (i % 2 === 0 || i === n - 1){
+        svg.appendChild(teks(px(i), H - 8, lb, {'text-anchor': 'middle', 'font-size': 11, fill: '#64748B'}));
+      }
+    });
+    seri.forEach(function(s){
+      var titik = s.data.map(function(v, i){ return px(i) + ',' + py(v); }).join(' ');
+      svg.appendChild(svgEl('polyline', {points: titik, fill: 'none', stroke: s.warna, 'stroke-width': 2.5,
+                                          'stroke-linejoin': 'round', 'stroke-linecap': 'round'}));
+      s.data.forEach(function(v, i){
+        var c = svgEl('circle', {cx: px(i), cy: py(v), r: 3.5, fill: '#fff', stroke: s.warna, 'stroke-width': 2});
+        var judul = svgEl('title', {});
+        judul.textContent = s.nama + ' - ' + label[i] + ': ' + v;
+        c.appendChild(judul);
+        svg.appendChild(c);
+      });
+    });
+    host.appendChild(svg);
+  }
+
+  /* Grafik donat: pengguna per paket */
+  function donat(host, item){
+    var total = item.reduce(function(a, b){ return a + b.n; }, 0);
+    if (total === 0){ kosong(host, 'Belum ada pengguna.'); return; }
+    var r = 62, lebar = 26, cx = 90, cy = 90, keliling = 2 * Math.PI * r;
+    var svg = svgEl('svg', {viewBox: '0 0 180 180', width: 180, height: 180, role: 'img'});
+    svg.style.flex = 'none';
+    svg.appendChild(svgEl('circle', {cx: cx, cy: cy, r: r, fill: 'none', stroke: '#EEF2F7', 'stroke-width': lebar}));
+    var geser = 0;
+    item.forEach(function(it, i){
+      var panjang = keliling * it.n / total;
+      var c = svgEl('circle', {cx: cx, cy: cy, r: r, fill: 'none', stroke: WARNA[i % WARNA.length],
+        'stroke-width': lebar, 'stroke-dasharray': panjang + ' ' + (keliling - panjang),
+        'stroke-dashoffset': -geser, transform: 'rotate(-90 ' + cx + ' ' + cy + ')'});
+      var judul = svgEl('title', {});
+      judul.textContent = it.label + ': ' + it.n;
+      c.appendChild(judul);
+      geser += panjang;
+      svg.appendChild(c);
+    });
+    svg.appendChild(teks(cx, cy + 4, total, {'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: '#143B72'}));
+    svg.appendChild(teks(cx, cy + 22, 'pengguna', {'text-anchor': 'middle', 'font-size': 11, fill: '#64748B'}));
+    host.appendChild(svg);
+
+    var daftar = document.createElement('div');
+    daftar.className = 'donat-list';
+    item.forEach(function(it, i){
+      var baris = document.createElement('div');
+      var kotak = document.createElement('i');
+      kotak.style.background = WARNA[i % WARNA.length];
+      var nama = document.createElement('span');
+      nama.textContent = it.label;
+      var angka = document.createElement('b');
+      angka.textContent = it.n;
+      baris.appendChild(kotak); baris.appendChild(nama); baris.appendChild(angka);
+      daftar.appendChild(baris);
+    });
+    host.appendChild(daftar);
+  }
+
+  /* Grafik batang mendatar: hasil pengecekan */
+  function batang(host, item){
+    if (!item.length){ kosong(host, 'Belum ada pengecekan keaslian.'); return; }
+    var maks = 1;
+    item.forEach(function(it){ if (it.n > maks){ maks = it.n; } });
+    item.forEach(function(it){
+      var baris = document.createElement('div');
+      baris.className = 'bar-row';
+      var nama = document.createElement('span');
+      nama.textContent = it.label;
+      var jalur = document.createElement('div');
+      jalur.className = 'bar-track';
+      var isi = document.createElement('div');
+      isi.className = 'bar-fill';
+      isi.style.width = Math.max(3, Math.round(100 * it.n / maks)) + '%';
+      isi.style.background = it.warna;
+      jalur.appendChild(isi);
+      var angka = document.createElement('b');
+      angka.textContent = it.n;
+      baris.appendChild(nama); baris.appendChild(jalur); baris.appendChild(angka);
+      host.appendChild(baris);
+    });
+  }
+
+  garis(document.getElementById('g-garis'), D.hari, [
+    {nama: 'Citra ditandatangani', warna: '#143B72', data: D.tanda_tangan},
+    {nama: 'Pengecekan keaslian', warna: '#20BBB0', data: D.cek}
+  ]);
+  donat(document.getElementById('g-donat'), D.paket);
+  batang(document.getElementById('g-batang'), D.hasil_cek);
+})();
+</script>
 {% endblock %}

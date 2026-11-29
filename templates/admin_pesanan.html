@@ -1,0 +1,57 @@
+{% extends "admin_layout.html" %}
+{% block admin %}
+<h2 class="admin-sec" style="margin-top:0">Pesanan Midtrans</h2>
+<p class="admin-note">Tombol "Cek ulang" menanyakan status terbaru ke Midtrans. Kalau sudah lunas, paket pengguna otomatis aktif (hanya sekali).</p>
+<div class="admin-wrap">
+  <table>
+    <thead><tr><th>ID pesanan</th><th>Pengguna</th><th>Paket</th><th>Nominal</th><th>Status</th><th>Dibuat</th><th></th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+      <tr>
+        <td class="mono">{{ o.order_id }}</td>
+        <td>{{ o.org_name }}<br><span class="hint">{{ o.email }}</span></td>
+        <td>{{ PLANS[o.plan].nama if o.plan in PLANS else o.plan }}</td>
+        <td>{{ o.amount | rupiah }}</td>
+        <td>
+          <span class="badge {{ 'ok' if o.status == 'paid' else ('warn' if o.status == 'pending' else 'bad') }}">{{ o.status }}</span>
+          {% if o.payment_type %}<br><span class="hint">{{ o.payment_type }}</span>{% endif %}
+        </td>
+        <td>{{ o.created_at | tgl }}</td>
+        <td>
+          {% if o.status != 'paid' and midtrans_aktif %}
+          <form method="post" action="{{ url_for('admin_pesanan_cek', oid=o.id) }}">
+            <button class="btn btn-outline btn-sm" type="submit">Cek ulang</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">Belum ada pesanan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="admin-sec">Riwayat aktivasi paket</h2>
+<p class="admin-note">Semua paket yang diaktifkan, baik otomatis lewat Midtrans maupun manual oleh admin.</p>
+<div class="admin-wrap">
+  <table>
+    <thead><tr><th>Waktu</th><th>Pengguna</th><th>Paket</th><th>Nominal</th><th>Metode</th><th>Catatan</th><th>Oleh</th></tr></thead>
+    <tbody>
+    {% for s in sales %}
+      <tr>
+        <td>{{ s.activated_at | tgl }}</td>
+        <td>{{ s.org_name }}<br><span class="hint">{{ s.email }}</span></td>
+        <td>{{ PLANS[s.plan].nama if s.plan in PLANS else s.plan }}</td>
+        <td>{{ s.harga_rp | rupiah }}</td>
+        <td>{{ s.metode or '-' }}</td>
+        <td>{{ s.catatan or '-' }}</td>
+        <td>{{ s.admin_email or 'Otomatis' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">Belum ada aktivasi.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

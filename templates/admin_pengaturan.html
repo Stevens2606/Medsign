@@ -1,0 +1,46 @@
+{% extends "admin_layout.html" %}
+{% block admin %}
+<form method="post" action="{{ url_for('admin_pengaturan') }}">
+  <div class="card" style="margin-bottom:16px">
+    <h3 style="margin-top:0">Kontak pemesanan</h3>
+    <p class="admin-note">Dipakai pada tombol pesan lewat WhatsApp (misalnya untuk paket Mitra Uji Coba).</p>
+    <label>Nomor WhatsApp tim</label>
+    <input type="text" inputmode="numeric" name="nomor_wa" value="{{ S.nomor_wa }}" required>
+    <div class="hint">Format 62xxxxxxxxxx, tanpa tanda + dan tanpa 0 di depan.</div>
+    <label>Link Google Form pemesanan (opsional)</label>
+    <input type="text" name="link_form" value="{{ S.link_form }}" placeholder="https://forms.gle/...">
+    <div class="hint">Kalau diisi, tombol pesan mengarah ke form ini, bukan ke WhatsApp.</div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h3 style="margin-top:0">Pengumuman</h3>
+    <p class="admin-note">Tampil di bagian atas semua halaman untuk pengguna yang sudah login. Kosongkan untuk menyembunyikan.</p>
+    <textarea name="pengumuman" maxlength="300" placeholder="Contoh: Pemeliharaan sistem Minggu 06.00-07.00 WIB.">{{ S.pengumuman }}</textarea>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h3 style="margin-top:0">Pendaftaran &amp; pembayaran</h3>
+    <label>Paket otomatis untuk akun baru</label>
+    <select name="paket_awal">
+      {% for p in plan_list if p.aktif %}
+        <option value="{{ p.key }}" {% if p.key == S.paket_awal %}selected{% endif %}>{{ p.nama }} ({{ p.kuota }} citra, {{ p.durasi_hari }} hari, {{ p.harga }})</option>
+      {% endfor %}
+    </select>
+    <div class="checks-row">
+      <label class="chk"><input type="checkbox" name="pendaftaran_dibuka" value="1" {% if S.pendaftaran_dibuka == '1' %}checked{% endif %}> Pendaftaran akun baru dibuka</label>
+      <label class="chk"><input type="checkbox" name="pembayaran_aktif" value="1" {% if S.pembayaran_aktif == '1' %}checked{% endif %}> Tampilkan tombol bayar otomatis (Midtrans)</label>
+    </div>
+    <p class="hint">
+      Status Server Key Midtrans:
+      {% if midtrans_key_ada %}
+        <b>terpasang</b> ({{ 'mode sandbox / uji coba' if midtrans_sandbox else 'mode PRODUKSI' }}).
+      {% else %}
+        <b>belum diisi</b>, sehingga pembayaran otomatis tidak bisa dipakai.
+      {% endif %}
+      Server Key sengaja tidak bisa diubah dari web demi keamanan; isi lewat pengaturan server.
+    </p>
+  </div>
+
+  <button class="btn btn-primary" type="submit">Simpan pengaturan</button>
+</form>
+{% endblock %}

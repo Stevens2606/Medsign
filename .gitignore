@@ -1,3 +1,24 @@
-instance/
+# Python
+venv/
+.venv/
 __pycache__/
 *.pyc
+
+# Rahasia dan konfigurasi lokal
+.env
+*.env
+secrets.txt
+
+# Database lokal lama dan hasil unggahan
+*.db
+*.sqlite
+*.sqlite3
+instance/
+uploads/
+signed/
+
+# Editor dan sistem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

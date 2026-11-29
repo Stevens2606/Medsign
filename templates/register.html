@@ -4,7 +4,7 @@
 <div class="auth-wrap container">
   <form class="form-card" method="post" novalidate>
     <h1>Daftar Akun</h1>
-    <p class="sub">Gratis coba 5 citra selama 7 hari. Setelah itu bisa beli paket Starter Rp25.000.</p>
+    <p class="sub">Buat akun fasyankes atau perorangan, lalu langsung bisa dipakai. Kunci tanda tangan Anda dibuat otomatis.</p>
     <label for="org_name">Nama fasyankes / instansi</label>
     <input type="text" id="org_name" name="org_name" value="{{ form.get('org_name','') }}" placeholder="Contoh: Klinik Pratama Sehat Laguboti, atau nama kampus/tempat kerja" required>
     <label for="org_type">Jenis</label>
@@ -25,7 +25,7 @@
       <div><label for="confirm">Ulangi kata sandi</label><input type="password" id="confirm" name="confirm" required></div>
     </div>
     <button class="btn btn-primary btn-block" style="margin-top:22px" type="submit">Buat Akun</button>
-    <p class="hint" style="text-align:center;margin-top:14px">Sudah punya akun? <a href="{{ url_for('login') }}">Masuk</a></p>
+    <p class="hint" style="text-align:center;margin-top:14px">Sudah punya akun? <a href="{{ url_for('login') }}">Login</a></p>
   </form>
 </div>
 {% endblock %}
