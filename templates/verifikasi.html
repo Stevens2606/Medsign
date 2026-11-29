@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Verifikasi Email{% endblock %}
+{% block content %}
+<style>
+  .otp-wrap{max-width:520px;margin:40px auto;padding:0 16px}
+  .otp-card{padding:30px 32px}
+  .otp-card h1{margin:0 0 8px;font-size:28px;color:var(--navy)}
+  .otp-card p{color:var(--muted);margin:0 0 18px;line-height:1.55}
+  .otp-input{width:100%;text-align:center;font-size:32px;letter-spacing:.5em;font-weight:700;padding:14px 10px 14px 20px;
+             border:1.5px solid var(--line);border-radius:12px;font-family:inherit;color:var(--navy);background:#fff}
+  .otp-input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(32,187,176,.15)}
+  .otp-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
+  .otp-resend{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14.5px}
+  .otp-resend form{display:inline}
+  .otp-resend button{background:none;border:0;padding:0;color:var(--navy-2);font-weight:600;cursor:pointer;font:inherit;font-weight:600}
+  .otp-resend button:hover{text-decoration:underline}
+</style>
+<div class="otp-wrap">
+  <div class="card otp-card">
+    <h1>Verifikasi email</h1>
+    <p>Kami mengirim kode 6 digit ke <b>{{ email_samar }}</b>. Masukkan kode itu untuk menyelesaikan pendaftaran.
+       Kode berlaku {{ menit }} menit{% if sisa_menit %} (sisa sekitar {{ sisa_menit }} menit){% endif %}.</p>
+    {% if mode_uji %}
+      <p class="hint"><b>Mode uji:</b> SMTP belum diatur, jadi kode ditampilkan di terminal tempat <code>python app.py</code> berjalan.</p>
+    {% endif %}
+    <form method="post" autocomplete="off">
+      <label for="kode">Kode verifikasi</label>
+      <input class="otp-input" id="kode" name="kode" type="text" inputmode="numeric" pattern="[0-9]*"
+             maxlength="6" placeholder="••••••" autofocus required>
+      <div class="otp-actions">
+        <button class="btn btn-teal" type="submit">Verifikasi dan buat akun</button>
+        <a class="btn btn-outline" href="{{ url_for('register') }}">Ubah data</a>
+      </div>
+    </form>
+    <div class="otp-resend">
+      Belum menerima email? Cek folder spam, atau
+      <form method="post" action="{{ url_for('verify_email_resend') }}"><button type="submit">kirim ulang kode</button></form>.
+    </div>
+  </div>
+</div>
+<script>
+  /* hanya angka, dan otomatis kirim saat 6 digit terisi */
+  (function(){
+    var i=document.getElementById('kode');
+    i.addEventListener('input',function(){
+      i.value=i.value.replace(/\D/g,'').slice(0,6);
+      if(i.value.length===6){ i.form.submit(); }
+    });
+  })();
+</script>
+{% endblock %}

@@ -12,8 +12,11 @@ import json
 import os
 import re
 import secrets
+import smtplib
+import ssl
 import urllib.request
 from datetime import datetime, timedelta
+from email.message import EmailMessage
 from functools import wraps
 from pathlib import Path
 from urllib.parse import quote
@@ -83,6 +86,23 @@ SNAP_URL = ("https://app.sandbox.midtrans.com" if MIDTRANS_SANDBOX else "https:/
 STATUS_URL = ("https://api.sandbox.midtrans.com" if MIDTRANS_SANDBOX else "https://api.midtrans.com") \
     + "/v2/{order_id}/status"
 
+# ---------------------------------------------------------------- PENGATURAN EMAIL (OTP)
+# Kode OTP pendaftaran dikirim lewat SMTP. Isi lewat environment variable:
+#   SMTP_HOST     contoh smtp.gmail.com
+#   SMTP_PORT     587 (STARTTLS, default) atau 465 (SSL)
+#   SMTP_USER     alamat email pengirim
+#   SMTP_PASSWORD sandi aplikasi (untuk Gmail: "App password", bukan sandi login biasa)
+#   SMTP_FROM     (opsional) tampilan pengirim, default sama dengan SMTP_USER
+# Kalau SMTP_HOST belum diisi, kode OTP hanya dicetak di terminal server (khusus uji lokal).
+SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or 587)
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or SMTP_USER
+OTP_BERLAKU_MENIT = 10       # kode kedaluwarsa setelah sekian menit
+OTP_MAKS_SALAH = 5           # salah memasukkan kode lebih dari ini, harus minta kode baru
+OTP_JEDA_KIRIM_DETIK = 60    # jarak minimum antar pengiriman kode ke email yang sama
+
 app = Flask(__name__, instance_path=str(INSTANCE))
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # 20 MB
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -138,6 +158,19 @@ CREATE TABLE IF NOT EXISTS users (
     plan_until TEXT NOT NULL,
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pending_registrations (
+    email TEXT PRIMARY KEY,
+    org_name TEXT NOT NULL,
+    org_type TEXT NOT NULL,
+    pic_name TEXT NOT NULL,
+    phone TEXT,
+    password_hash TEXT NOT NULL,
+    otp_hash TEXT NOT NULL,
+    otp_expires TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_sent TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS signatures (
@@ -601,6 +634,78 @@ def midtrans_notifikasi():
     return "ok", 200
 
 
+# ------------------------------------------------------------------ pendaftaran dengan OTP email
+def _otp_hash(email, kode):
+    return hmac.new(app.secret_key.encode(), f"{email}:{kode}".encode(), hashlib.sha256).hexdigest()
+
+
+def _waktu(teks):
+    return datetime.strptime(teks, "%Y-%m-%d %H:%M:%S")
+
+
+def kirim_email(tujuan, subjek, isi):
+    """True = terkirim, False = gagal, None = SMTP belum diatur (kode dicetak di terminal)."""
+    if not SMTP_HOST or not SMTP_FROM:
+        print(f"\n[MedSign PQ] SMTP belum diatur. Email yang seharusnya dikirim ke {tujuan}:\n"
+              f"  Subjek: {subjek}\n  {isi}\n")
+        return None
+    msg = EmailMessage()
+    msg["Subject"] = subjek
+    msg["From"] = SMTP_FROM
+    msg["To"] = tujuan
+    msg.set_content(isi)
+    try:
+        konteks = ssl.create_default_context()
+        if SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=20, context=konteks) as s:
+                if SMTP_USER:
+                    s.login(SMTP_USER, SMTP_PASSWORD)
+                s.send_message(msg)
+        else:
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as s:
+                s.starttls(context=konteks)
+                if SMTP_USER:
+                    s.login(SMTP_USER, SMTP_PASSWORD)
+                s.send_message(msg)
+        return True
+    except Exception as exc:  # jaringan, sandi salah, dll.
+        print(f"[MedSign PQ] Gagal mengirim email ke {tujuan}: {exc}")
+        return False
+
+
+def _kode_baru(email, nama):
+    """Membuat kode OTP 6 digit lalu mengirimkannya. Mengembalikan (hasil_kirim, otp_hash, kedaluwarsa)."""
+    kode = f"{secrets.randbelow(10 ** 6):06d}"
+    kedaluwarsa = (datetime.now() + timedelta(minutes=OTP_BERLAKU_MENIT)).strftime("%Y-%m-%d %H:%M:%S")
+    isi = (f"Halo {nama},\n\n"
+           f"Kode verifikasi pendaftaran MedSign PQ Anda: {kode}\n\n"
+           f"Kode berlaku {OTP_BERLAKU_MENIT} menit. Jangan berikan kode ini kepada siapa pun.\n"
+           f"Jika Anda tidak merasa mendaftar, abaikan email ini.\n\n"
+           f"MedSign PQ")
+    hasil = kirim_email(email, "Kode verifikasi MedSign PQ", isi)
+    return hasil, _otp_hash(email, kode), kedaluwarsa
+
+
+def buat_akun(db, org_name, org_type, pic_name, email, phone, password_hash):
+    """Membuat akun beserta kunci hibridanya. Dipanggil setelah email terverifikasi."""
+    awal = plans()[paket_awal()]
+    ec_priv, ml_priv = cc.generate_keypairs()
+    mulai = now_iso()
+    plan_until = (datetime.now() + timedelta(days=awal["durasi_hari"])).strftime("%Y-%m-%d %H:%M:%S")
+    cur = db.execute(
+        """INSERT INTO users (org_name, org_type, pic_name, email, phone, password_hash,
+           ec_public, ml_public, ec_private_enc, ml_private_enc, plan, plan_start, plan_until,
+           is_admin, is_active, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id""",
+        (org_name, org_type, pic_name, email, phone, password_hash,
+         cc.public_to_pem(ec_priv.public_key()), cc.public_to_pem(ml_priv.public_key()),
+         cc.encrypt_private(ec_priv, FERNET), cc.encrypt_private(ml_priv, FERNET),
+         awal["key"], mulai, plan_until, False, True, mulai))
+    new_id = cur.fetchone()["id"]
+    db.commit()
+    return new_id, awal
+
+
 @app.route("/daftar", methods=["GET", "POST"])
 def register():
     if setting("pendaftaran_dibuka", "1") != "1":
@@ -638,27 +743,121 @@ def register():
                 flash(e, "error")
             return render_template("register.html", form=form, org_types=ORG_TYPES)
 
-        awal = plans()[paket_awal()]
-        ec_priv, ml_priv = cc.generate_keypairs()
-        mulai = now_iso()
-        plan_until = (datetime.now() + timedelta(days=awal["durasi_hari"])).strftime("%Y-%m-%d %H:%M:%S")
-        cur = db.execute(
-            """INSERT INTO users (org_name, org_type, pic_name, email, phone, password_hash,
-               ec_public, ml_public, ec_private_enc, ml_private_enc, plan, plan_start, plan_until,
-               is_admin, is_active, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id""",
-            (org_name, org_type, pic_name, email, phone, generate_password_hash(password),
-             cc.public_to_pem(ec_priv.public_key()), cc.public_to_pem(ml_priv.public_key()),
-             cc.encrypt_private(ec_priv, FERNET), cc.encrypt_private(ml_priv, FERNET),
-             awal["key"], mulai, plan_until, False, True, mulai))
-        new_id = cur.fetchone()["id"]
+        # Data disimpan sementara. Akun BARU dibuat setelah kode OTP di email benar.
+        sekarang = now_iso()
+        db.execute("DELETE FROM pending_registrations WHERE last_sent < ?",
+                   ((datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"),))
+        lama = db.execute("SELECT last_sent FROM pending_registrations WHERE email = ?", (email,)).fetchone()
+        masih_jeda = lama is not None and \
+            (datetime.now() - _waktu(lama["last_sent"])).total_seconds() < OTP_JEDA_KIRIM_DETIK
+        if masih_jeda:
+            # Kode yang sudah dikirim masih baru: perbarui isian saja, jangan kirim email lagi.
+            db.execute("""UPDATE pending_registrations SET org_name=?, org_type=?, pic_name=?, phone=?,
+                          password_hash=? WHERE email=?""",
+                       (org_name, org_type, pic_name, phone, generate_password_hash(password), email))
+            db.commit()
+            session["pending_email"] = email
+            flash("Kode verifikasi sudah dikirim. Silakan cek email Anda, atau tunggu sebentar "
+                  "sebelum meminta kode baru.", "info")
+            return redirect(url_for("verify_email"))
+
+        hasil, kode_hash, kedaluwarsa = _kode_baru(email, pic_name)
+        if hasil is False:
+            flash("Kode verifikasi gagal dikirim. Periksa alamat email Anda lalu coba lagi.", "error")
+            return render_template("register.html", form=form, org_types=ORG_TYPES)
+        db.execute(
+            """INSERT INTO pending_registrations (email, org_name, org_type, pic_name, phone, password_hash,
+               otp_hash, otp_expires, attempts, last_sent, created_at)
+               VALUES (?,?,?,?,?,?,?,?,0,?,?)
+               ON CONFLICT (email) DO UPDATE SET org_name=EXCLUDED.org_name, org_type=EXCLUDED.org_type,
+               pic_name=EXCLUDED.pic_name, phone=EXCLUDED.phone, password_hash=EXCLUDED.password_hash,
+               otp_hash=EXCLUDED.otp_hash, otp_expires=EXCLUDED.otp_expires, attempts=0,
+               last_sent=EXCLUDED.last_sent""",
+            (email, org_name, org_type, pic_name, phone, generate_password_hash(password),
+             kode_hash, kedaluwarsa, sekarang, sekarang))
         db.commit()
         session.clear()
-        session["uid"] = new_id
-        flash(f"Akun berhasil dibuat. Anda mendapat jatah gratis {awal['kuota']} citra selama "
-              f"{awal['durasi_hari']} hari. Kunci tanda tangan hibrida Anda sudah disiapkan.", "success")
-        return redirect(url_for("dashboard"))
+        session["pending_email"] = email
+        if hasil is None:
+            flash("Mode uji: SMTP belum diatur, kode OTP ditampilkan di terminal server.", "info")
+        else:
+            flash(f"Kode verifikasi 6 digit sudah dikirim ke {email}.", "success")
+        return redirect(url_for("verify_email"))
     return render_template("register.html", form=form, org_types=ORG_TYPES)
+
+
+def _tahan_email(email):
+    """Menyamarkan email untuk ditampilkan: st***@gmail.com"""
+    nama, _, domain = email.partition("@")
+    return (nama[:2] + "***" if len(nama) > 2 else nama[:1] + "***") + "@" + domain
+
+
+@app.route("/verifikasi-email", methods=["GET", "POST"])
+def verify_email():
+    email = session.get("pending_email", "")
+    db = get_db()
+    row = db.execute("SELECT * FROM pending_registrations WHERE email = ?", (email,)).fetchone() if email else None
+    if row is None:
+        flash("Sesi pendaftaran tidak ditemukan. Silakan daftar kembali.", "info")
+        return redirect(url_for("register"))
+
+    if request.method == "POST":
+        kode = re.sub(r"\D", "", request.form.get("kode", ""))
+        if row["attempts"] >= OTP_MAKS_SALAH:
+            flash("Terlalu banyak kode yang salah. Silakan kirim ulang kode baru.", "error")
+        elif now_iso() > row["otp_expires"]:
+            flash("Kode sudah kedaluwarsa. Silakan kirim ulang kode baru.", "error")
+        elif len(kode) != 6 or not hmac.compare_digest(_otp_hash(email, kode), row["otp_hash"]):
+            db.execute("UPDATE pending_registrations SET attempts = attempts + 1 WHERE email = ?", (email,))
+            db.commit()
+            sisa = max(OTP_MAKS_SALAH - row["attempts"] - 1, 0)
+            flash(f"Kode salah. Sisa percobaan: {sisa}.", "error")
+        else:
+            if db.execute("SELECT 1 AS x FROM users WHERE email = ?", (email,)).fetchone():
+                db.execute("DELETE FROM pending_registrations WHERE email = ?", (email,))
+                db.commit()
+                flash("Email ini sudah terdaftar. Silakan login.", "info")
+                return redirect(url_for("login"))
+            new_id, awal = buat_akun(db, row["org_name"], row["org_type"], row["pic_name"], email,
+                                     row["phone"], row["password_hash"])
+            db.execute("DELETE FROM pending_registrations WHERE email = ?", (email,))
+            db.commit()
+            session.clear()
+            session["uid"] = new_id
+            flash(f"Email terverifikasi dan akun berhasil dibuat. Anda mendapat jatah gratis "
+                  f"{awal['kuota']} citra selama {awal['durasi_hari']} hari. "
+                  f"Kunci tanda tangan hibrida Anda sudah disiapkan.", "success")
+            return redirect(url_for("dashboard"))
+        row = db.execute("SELECT * FROM pending_registrations WHERE email = ?", (email,)).fetchone()
+
+    sisa_menit = max(int((_waktu(row["otp_expires"]) - datetime.now()).total_seconds() // 60) + 1, 0)
+    return render_template("verifikasi.html", email_samar=_tahan_email(email),
+                           menit=OTP_BERLAKU_MENIT, sisa_menit=sisa_menit,
+                           mode_uji=not SMTP_HOST)
+
+
+@app.route("/verifikasi-email/kirim-ulang", methods=["POST"])
+def verify_email_resend():
+    email = session.get("pending_email", "")
+    db = get_db()
+    row = db.execute("SELECT * FROM pending_registrations WHERE email = ?", (email,)).fetchone() if email else None
+    if row is None:
+        flash("Sesi pendaftaran tidak ditemukan. Silakan daftar kembali.", "info")
+        return redirect(url_for("register"))
+    tunggu = OTP_JEDA_KIRIM_DETIK - (datetime.now() - _waktu(row["last_sent"])).total_seconds()
+    if tunggu > 0:
+        flash(f"Tunggu {int(tunggu) + 1} detik sebelum meminta kode baru.", "info")
+        return redirect(url_for("verify_email"))
+    hasil, kode_hash, kedaluwarsa = _kode_baru(email, row["pic_name"])
+    if hasil is False:
+        flash("Kode verifikasi gagal dikirim. Coba lagi sebentar lagi.", "error")
+        return redirect(url_for("verify_email"))
+    db.execute("""UPDATE pending_registrations SET otp_hash=?, otp_expires=?, attempts=0, last_sent=?
+                  WHERE email=?""", (kode_hash, kedaluwarsa, now_iso(), email))
+    db.commit()
+    flash("Kode baru sudah dikirim." if hasil else
+          "Mode uji: SMTP belum diatur, kode OTP ditampilkan di terminal server.", "success" if hasil else "info")
+    return redirect(url_for("verify_email"))
 
 
 @app.route("/masuk", methods=["GET", "POST"])
@@ -676,10 +875,7 @@ def login():
         session.clear()
         session["uid"] = row["id"]
         nxt = request.args.get("next", "")
-        if nxt.startswith("/") and not nxt.startswith("//"):
-            return redirect(nxt)
-        # Admin langsung masuk ke dashboard pengelolaan, pengguna biasa ke dashboard penandatanganan.
-        return redirect(url_for("admin") if row["is_admin"] else url_for("dashboard"))
+        return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("dashboard"))
     return render_template("login.html", email="")
 
 
@@ -695,8 +891,6 @@ def logout():
 @login_required
 def dashboard():
     user = current_user()
-    if is_admin(user):
-        return redirect(url_for("admin"))  # dashboard admin = halaman pengelolaan
     rows = get_db().execute(
         """SELECT s.*, (SELECT COUNT(*) FROM verifications v WHERE v.signature_id = s.id) AS n_cek
            FROM signatures s WHERE user_id = ? ORDER BY signed_at DESC""", (user["id"],)).fetchall()
