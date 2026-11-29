@@ -3,6 +3,30 @@
 Layanan verifikasi integritas citra rontgen berbasis tanda tangan digital hibrida pascakuantum (ECDSA P-256 + ML-DSA-65).
 Kelompok 17, D3 Teknologi Informasi, Institut Teknologi Del.
 
+## Tampilan
+
+### Halaman pengguna
+
+| Beranda | Paket dan harga |
+|---|---|
+| ![Beranda](docs/screenshots/beranda.png) | ![Paket dan harga](docs/screenshots/paket.png) |
+
+| Dashboard | Tandatangani citra |
+|---|---|
+| ![Dashboard pengguna](docs/screenshots/dashboard-pengguna.png) | ![Tandatangani](docs/screenshots/tandatangani.png) |
+
+![Cek keaslian](docs/screenshots/cek-keaslian.png)
+
+### Panel admin (Kelola Situs)
+
+![Ringkasan admin](docs/screenshots/admin-ringkasan.png)
+
+| Paket dan harga | Pengguna |
+|---|---|
+| ![Admin paket](docs/screenshots/admin-paket.png) | ![Admin pengguna](docs/screenshots/admin-pengguna.png) |
+
+![Admin pesanan](docs/screenshots/admin-pesanan.png)
+
 ## Fitur
 
 **Untuk fasyankes dan perorangan**
@@ -57,30 +81,4 @@ Buka http://127.0.0.1:5000. Tabel dibuat otomatis saat pertama kali jalan, dan a
 |---|---|
 | `DATABASE_URL` | Alamat PostgreSQL. Karakter khusus pada sandi harus di-URL-encode. |
 | `SECRET_KEY` | Kunci sesi Flask. Wajib diisi saat hosting. |
-| `KEY_ENCRYPTION_KEY` | Kunci untuk mengenkripsi kunci privat semua pengguna. Wajib diisi saat hosting dan harus dicadangkan. |
-| `COOKIE_SECURE` | Isi `1` saat memakai HTTPS. |
-| `ADMIN_EMAILS` | Daftar email admin, dipisah koma. |
-| `ADMIN_PASSWORD` | Sandi awal akun admin pertama. |
-| `MIDTRANS_SERVER_KEY` | Server Key Midtrans. Awalan `SB-` otomatis dikenali sebagai sandbox. |
-
-Daftar lengkap dan komentar tiap variabel ada di bagian atas `app.py`.
-
-## Struktur
-
-```
-app.py            halaman, akun, admin, pembayaran, akses database (PostgreSQL)
-crypto_core.py    hash SHA3-256, tanda tangan dan verifikasi hibrida, metadata PNG
-templates/        halaman HTML (Jinja2), termasuk halaman admin
-static/           CSS dan logo
-```
-
-## Catatan keamanan
-
-* Jangan pernah mengunggah `.env`, kunci Midtrans, sandi database, atau file kunci server ke GitHub. Semuanya sudah dikecualikan lewat `.gitignore`.
-* `KEY_ENCRYPTION_KEY` adalah kunci untuk membuka kunci privat semua pengguna. Simpan cadangannya di tempat aman. Kalau hilang, tanda tangan baru tidak bisa dibuat untuk akun yang sudah ada.
-* Ganti Server Key Midtrans dan sandi admin jika pernah tertulis di tempat yang bisa dilihat orang lain.
-* Kirim citra bertanda tangan sebagai dokumen atau file, bukan foto WhatsApp, karena kompresi foto menghapus metadata.
-
-## Hosting
-
-Aplikasi butuh PostgreSQL. Layanan gratis yang tidak menyediakan PostgreSQL (misalnya PythonAnywhere gratis) tidak cocok. Gunakan VPS, atau PostgreSQL eksternal seperti Neon atau Supabase lewat `DATABASE_URL`. Untuk pembayaran sungguhan, Midtrans perlu mode produksi, dan URL notifikasi webhook harus diarahkan ke domain aplikasi.
+| `KEY_ENCRYPTION_KEY` | Kunci untuk mengenkripsi kunci privat semua pengguna.
