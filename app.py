@@ -1,8 +1,9 @@
 """
 app.py
-Aplikasi web MedSign PQ (versi 4 - PostgreSQL + panel admin).
+Aplikasi web MedSign PQ (versi 5 - PostgreSQL atau SQLite + panel admin).
 Jalankan:  python app.py   lalu buka http://127.0.0.1:5000
-Butuh environment variable DATABASE_URL (lihat bagian PENGATURAN DATABASE).
+Database: kalau DATABASE_URL diisi, memakai PostgreSQL (disarankan untuk produksi).
+Kalau DATABASE_URL kosong, memakai SQLite di folder instance (cukup untuk demo / hosting gratis).
 """
 import base64
 import hashlib
@@ -13,6 +14,7 @@ import os
 import re
 import secrets
 import smtplib
+import sqlite3
 import ssl
 import urllib.request
 from datetime import datetime, timedelta
@@ -21,12 +23,10 @@ from functools import wraps
 from pathlib import Path
 from urllib.parse import quote
 
-import psycopg
 from cryptography.fernet import Fernet
 from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    send_file, session, url_for)
 from PIL import UnidentifiedImageError
-from psycopg.rows import dict_row
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import crypto_core as cc
@@ -66,14 +66,16 @@ DEFAULT_SETTINGS = {
 }
 
 # ---------------------------------------------------------------- PENGATURAN DATABASE
-# DATABASE_URL: alamat PostgreSQL, contoh
+# DATABASE_URL: alamat PostgreSQL (disarankan untuk produksi), contoh
 #   postgresql://postgres:SANDI@localhost:5432/medsignpq
 # Kalau sandi mengandung karakter khusus (@ : / ? # %), tulis dalam bentuk URL-encoded.
+# Kalau DATABASE_URL KOSONG, aplikasi memakai SQLite: file instance/medsign.db
+# (cocok untuk demo atau hosting gratis, tidak disarankan untuk banyak pengguna sekaligus).
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-if not DATABASE_URL:
-    raise SystemExit(
-        "DATABASE_URL belum diisi. Contoh (PowerShell):\n"
-        '  $env:DATABASE_URL="postgresql://postgres:SANDI@localhost:5432/medsignpq"')
+USE_SQLITE = not DATABASE_URL
+if not USE_SQLITE:
+    import psycopg
+    from psycopg.rows import dict_row
 
 # ---------------------------------------------------------------- PENGATURAN MIDTRANS
 # Isi lewat environment variable, JANGAN ditulis langsung di kode.
@@ -215,14 +217,48 @@ CREATE TABLE IF NOT EXISTS orders (
 """
 
 
-class DB:
-    """Pembungkus tipis koneksi PostgreSQL: tanda tanya (?) pada query otomatis menjadi %s."""
+SCHEMA_SQLITE = SCHEMA.replace("SERIAL PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT")
 
-    def __init__(self, conn):
+
+class _Hasil:
+    """Pengganti hasil query untuk INSERT ... RETURNING id di SQLite."""
+
+    def __init__(self, new_id):
+        self._id = new_id
+
+    def fetchone(self):
+        return {"id": self._id}
+
+
+def _dict_row_sqlite(cursor, row):
+    return {col[0]: row[i] for i, col in enumerate(cursor.description)}
+
+
+class DB:
+    """Pembungkus tipis koneksi database.
+    PostgreSQL: tanda tanya (?) pada query otomatis menjadi %s.
+    SQLite: query dipakai apa adanya; RETURNING id diganti dengan lastrowid."""
+
+    def __init__(self, conn, sqlite=False):
         self.conn = conn
+        self.sqlite = sqlite
 
     def execute(self, sql, args=()):
-        return self.conn.execute(sql.replace("?", "%s"), args)
+        if not self.sqlite:
+            return self.conn.execute(sql.replace("?", "%s"), args)
+        returning = False
+        bersih = sql.rstrip()
+        if bersih.upper().endswith("RETURNING ID"):
+            sql, returning = bersih[: -len("RETURNING ID")], True
+        cur = self.conn.execute(sql, args)
+        return _Hasil(cur.lastrowid) if returning else cur
+
+    def script(self, sql):
+        """Menjalankan beberapa perintah sekaligus (dipakai untuk membuat tabel)."""
+        if self.sqlite:
+            self.conn.executescript(sql)
+        else:
+            self.conn.execute(sql)
 
     def commit(self):
         self.conn.commit()
@@ -232,6 +268,11 @@ class DB:
 
 
 def raw_db():
+    if USE_SQLITE:
+        conn = sqlite3.connect(str(INSTANCE / "medsign.db"), timeout=30)
+        conn.row_factory = _dict_row_sqlite
+        conn.execute("PRAGMA foreign_keys = ON")
+        return DB(conn, sqlite=True)
     return DB(psycopg.connect(DATABASE_URL, row_factory=dict_row))
 
 
@@ -256,7 +297,7 @@ def init_db():
     """Membuat tabel, lalu mengisi paket dan pengaturan awal kalau masih kosong."""
     db = raw_db()
     try:
-        db.conn.execute(SCHEMA)
+        db.script(SCHEMA_SQLITE if USE_SQLITE else SCHEMA)
         if db.execute("SELECT COUNT(*) AS n FROM plans").fetchone()["n"] == 0:
             for p in DEFAULT_PLANS:
                 db.execute(
